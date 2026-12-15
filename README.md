@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 # 🪐 NASA Exoplanets OLAP Data Warehouse
-An end-to-end **OLAP Data Warehouse & Lakehouse pipeline** built with **DuckDB**, **Apache Parquet**, and **Python** to analyze confirmed exoplanets from the NASA Exoplanet Archive. Raw astronomical catalogs are ingested idempotently via the NASA TAP API and Kaggle, transformed into a normalized **Kimball Star Schema** (`fact_exoplanets` + 9 deduplicated dimensions), validated for referential integrity, and queried through multi-dimensional SQL (`CUBE`, window functions, and statistical aggregations).
+An end-to-end **OLAP Data Warehouse & Lakehouse pipeline** built with **DuckDB**, **Apache Parquet**, and **Python** to analyze confirmed exoplanets from the NASA Exoplanet Archive. Raw astronomical catalogs are ingested idempotently via the NASA Exoplanet Archive TAP API (`pscomppars` and `ps`), transformed into a normalized **Kimball Star Schema** (`fact_exoplanets` + 9 deduplicated dimensions), validated for referential integrity, and queried through multi-dimensional SQL (`CUBE`, window functions, and statistical aggregations).
 
 ## Quick Start
 ### 1. Clone and install
@@ -19,7 +19,7 @@ pip install -e .                 # Add ".[dev]" for pytest & ruff
 
 ### 2. Run the full pipeline
 ```bash
-# 1. Download canonical NASA TAP snapshot + Kaggle catalog into data/raw/ (idempotent)
+# 1. Download live NASA TAP snapshots (pscomppars + ps dates) into data/raw/ (idempotent)
 exoplanets-fetch
 # 2. Build DuckDB warehouse, run FK integrity checks, and export Parquet star schema
 exoplanets-build
@@ -32,9 +32,9 @@ pytest -v
 
 ## Architecture & Data Flow
 ```text
-NASA TAP API (ps, default_flag=1) ──┐
+NASA TAP API (pscomppars)         ──┐
                                     ├──▶ data/raw/ (+ manifest.json SHA-256)
-Kaggle Catalog (cleaned_5250.csv) ──┘          │
+NASA TAP API (ps, default_flag=1) ──┘          │
                                                ▼  src/build_warehouse.py
                                     data/warehouse/exoplanets_olap.duckdb
                                     data/warehouse/facts/fact_exoplanets.parquet
@@ -51,7 +51,7 @@ Kaggle Catalog (cleaned_5250.csv) ──┘          │
 * **Multi-Dimensional OLAP Queries:** Uses DuckDB SQL `GROUP BY CUBE`, cumulative/rolling window functions, Pearson correlation, and variance-explained (η²) metrics across columnar Parquet files.
 
 ## Star Schema Design
-**Grain:** One row per confirmed exoplanet (`5,250` rows in `fact_exoplanets`).
+**Grain:** One row per confirmed exoplanet (`6,400+` rows in `fact_exoplanets` as of the December 2026 NASA TAP snapshot).
 
 <a href="docs/olap_schema_erd.svg">
     <img src="docs/olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
@@ -62,16 +62,16 @@ Kaggle Catalog (cleaned_5250.csv) ──┘          │
 ### Warehouse Tables
 | Table | Type | Rows | Description |
 | :--- | :--- | ---: | :--- |
-| `fact_exoplanets` | Fact | 5,250 | Planet identifiers, 9 non-null surrogate FKs, and continuous measures (distance, magnitude, orbital period, Earth mass/radius, insolation, temperature, system counts) |
-| `dim_planet_type` | Dimension | 5 | Planet classification lookup (Gas Giant, Super Earth, Neptune-like, Terrestrial, Unknown) |
+| `fact_exoplanets` | Fact | 6,400+ | Planet identifiers, 9 non-null surrogate FKs, and continuous measures (distance, magnitude, orbital period, Earth mass/radius, insolation, temperature, system counts) |
+| `dim_planet_type` | Dimension | 5 | Planet classification derived from NASA Earth radius (`pl_rade`) with mass (`pl_bmasse`) fallback (Gas Giant, Super Earth, Neptune-like, Terrestrial, Unknown) |
 | `dim_detection_method` | Dimension | 12 | Astronomical discovery technique (Transit, Radial Velocity, Microlensing, Imaging, etc.) |
-| `dim_facility` | Dimension | 66 | Discovery observatory or space mission (Kepler, TESS, La Silla Observatory, etc.) |
+| `dim_facility` | Dimension | 70+ | Discovery observatory or space mission (Kepler, TESS, La Silla Observatory, etc.) |
 | `dim_mass_category` | Dimension | 6 | Standardized mass bands in Earth masses (M⊕) with `min_earth_mass` / `max_earth_mass` thresholds |
 | `dim_distance_category` | Dimension | 5 | Proximity tiers in light years (`<10` to `≥1000 ly`) |
 | `dim_orbit_category` | Dimension | 5 | Orbital period classes in days (`<10 d` to `≥1000 d`) |
 | `dim_brightness_category` | Dimension | 5 | Host-star apparent magnitude tiers (`<5 mag` to `≥15 mag`) |
 | `dim_discovery_era` | Dimension | 5 | Chronological discovery eras (Pre-2000, Early 21st Century, Kepler Era, Modern Era) |
-| `dim_date` | Dimension | 369 | Release date calendar dimension (`YYYYMMDD` surrogate key with year, quarter, month, weekday) |
+| `dim_date` | Dimension | 400+ | Release date calendar dimension (`YYYYMMDD` surrogate key with year, quarter, month, weekday) |
 
 ## Analytical Insights & Visuals
 **Discovery Era vs. Detection Method** — Transit surveys surged during the Kepler Era, overtaking earlier Radial Velocity dominance.
@@ -134,7 +134,7 @@ ORDER BY discovery_year;
 ## Project Structure
 ```text
 ├── src/
-│   ├── fetch_data.py            # Idempotent NASA TAP API + Kaggle ingestion
+│   ├── fetch_data.py            # Idempotent NASA TAP API ingestion (pscomppars + ps)
 │   ├── build_warehouse.py       # Star schema ETL, integrity assertions, Parquet export
 │   └── query_olap_marts.py      # OLAP CUBE, window queries, statistics
 ├── tests/
@@ -161,7 +161,7 @@ ORDER BY discovery_year;
 | :--- | :--- |
 | **OLAP Engine** | [DuckDB](https://duckdb.org/) (in-process vectorized SQL engine) |
 | **Columnar Storage** | [Apache Parquet](https://parquet.apache.org/) & PyArrow |
-| **Ingestion & ETL** | Python 3.10+, `requests` (NASA TAP API), `kagglehub` |
+| **Ingestion & ETL** | Python 3.10+, `requests` (NASA TAP API) |
 | **Analytics & Plotting** | Pandas, NumPy, Matplotlib, Seaborn |
 | **Packaging** | `pyproject.toml` (PEP 621) with CLI entry points |
 

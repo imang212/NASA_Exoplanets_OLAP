@@ -1,7 +1,7 @@
 # NASA Exoplanets OLAP — Database Schema
 Star-schema data warehouse for confirmed exoplanets, built with **DuckDB** and stored as
 **Apache Parquet**. This document is generated from the actual warehouse files in
-`data/warehouse/` (fact grain: **one row per planet**, **5,250 planets**).
+`data/warehouse/` (fact grain: **one row per planet**, **6400+ planets**).
 
 <a href="olap_schema_erd.svg">
     <img src="olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
@@ -12,11 +12,11 @@ Star-schema data warehouse for confirmed exoplanets, built with **DuckDB** and s
 ## 1. Design overview
 | Layer | Location | Description |
 | :--- | :--- | :--- |
-| Raw | `data/raw/` | Kaggle planet catalogue + NASA Exoplanet Archive TAP snapshot (CSV) |
+| Raw | `data/raw/` | NASA Exoplanet Archive TAP snapshots (`pscomppars` + `ps` dates, CSV) |
 | Warehouse | `data/warehouse/` | DuckDB database + Parquet star schema |
 | Facts | `data/warehouse/facts/` | `fact_exoplanets.parquet` |
 | Dimensions | `data/warehouse/dimensions/` | 9 conformed dimensions |
-| Marts | `data/marts/` | Pre-aggregated OLAP results (cubes, heatmaps, timelines) |
+| Marts | `data/marts/` | Pre-aggregated OLAP results (cubes, heatmaps, timelines)
 
 The model follows **Kimball dimensional modelling**:
 * A single **fact table** (`fact_exoplanets`) holds the planet grain, 9 foreign keys and 10 numeric measures.
@@ -47,7 +47,7 @@ Each dimension is on the **1 side**; `fact_exoplanets` is on the **many side**.
 
 ## 2. Fact table — `fact_exoplanets`
 **Grain:** one row per confirmed planet from the Kaggle catalogue, enriched with NASA data.
-**Rows:** 5,250.
+**Rows:** 6400+.
 
 | Column | Type | Role | Description |
 | :--- | :--- | :--- | :--- |
@@ -64,9 +64,9 @@ Each dimension is on the **1 side**; `fact_exoplanets` is on the **many side**.
 | `brightness_category_id` | INTEGER | FK | → `dim_brightness_category` |
 | `discovery_era_id` | INTEGER | FK | → `dim_discovery_era` |
 | `release_date_id` | INTEGER | FK | → `dim_date` (NASA release date) |
-| `distance_ly` | DOUBLE | Measure | Distance from Earth in light years (Kaggle) |
-| `stellar_magnitude` | DOUBLE | Measure | Apparent stellar magnitude (Kaggle) |
-| `orbital_period_days` | DOUBLE | Measure | Orbital period in days (Kaggle) |
+| `distance_ly` | DOUBLE | Measure | Distance from Earth in light years (`sy_dist × 3.26156` from `pscomppars`) |
+| `stellar_magnitude` | DOUBLE | Measure | Apparent stellar magnitude (`COALESCE(sy_vmag, sy_gaiamag)` from `pscomppars`) |
+| `orbital_period_days` | DOUBLE | Measure | Orbital period in days (`pl_orbper` from `pscomppars`) |
 | `nasa_mass_earth` | DOUBLE | Measure | Planet mass in Earth masses (`pl_bmasse`) |
 | `nasa_radius_earth` | DOUBLE | Measure | Planet radius in Earth radii (`pl_rade`) |
 | `nasa_semi_major_axis` | DOUBLE | Measure | Semi-major axis in AU (`pl_orbsmax`) |
@@ -76,14 +76,18 @@ Each dimension is on the **1 side**; `fact_exoplanets` is on the **many side**.
 | `planet_count` | INTEGER | Measure | Number of planets in the system (`sy_pnum`) |
 
 Category assignments are computed once during staging (no float joins at query time):
-
-* Mass bands use `nasa_mass_earth`.
-* Distance, orbit and brightness bands use the Kaggle measures.
-* Era bands use `discovery_year`.
+* Planet types are derived from `nasa_radius_earth` (`pl_rade`) with `nasa_mass_earth` (`pl_bmasse`) fallback.
+* Mass, distance, orbit, and brightness bands use composite `pscomppars` measures.
+* Era bands use `discovery_year` (`disc_year`).
 
 ## 3. Dimensions
 ### 3.1 `dim_planet_type` — 5 rows
-Planet composition as classified by the source catalogue.
+Planet composition derived from NASA `pscomppars` radius (`pl_rade`), falling back to Earth mass (`pl_bmasse`) when radius is unavailable:
+* **Terrestrial:** `< 1.25 R⊕` (or `< 2 M⊕`)
+* **Super Earth:** `1.25 – 2.0 R⊕` (or `2 – 10 M⊕`)
+* **Neptune-like:** `2.0 – 6.0 R⊕` (or `10 – 50 M⊕`)
+* **Gas Giant:** `≥ 6.0 R⊕` (or `≥ 50 M⊕`)
+* **Unknown (`-1`):** both radius and mass are missing
 
 | Column | Type | Key |
 | :--- | :--- | :--- |
@@ -103,13 +107,16 @@ Detection technique lookup.
 Members include `Transit`, `Radial Velocity`, `Microlensing`, `Direct Imaging`,
 `Astrometry`, `Pulsar Timing`, `Transit Timing Variations`, and `Unknown (-1)`.
 
-### 3.3 `dim_facility` — 66 rows
-Discovery facility / observatory lookup.
+### 3.3 `dim_facility` — 74 rows
+etection technique lookup.
 
 | Column | Type | Key |
 | :--- | :--- | :--- |
-| `facility_id` | BIGINT | PK |
-| `discovery_facility` | VARCHAR | |
+| `detection_method_id` | BIGINT | PK |
+| `detection_method` | VARCHAR | |
+
+Members include `Transit`, `Radial Velocity`, `Microlensing`, `Imaging`,
+`Astrometry`, `Pulsar Timing`, `Transit Timing Variations`, and `Unknown (-1)`.
 
 ### 3.4 `dim_mass_category` — 6 rows
 Fixed mass bands, including range bounds for drill-down.
@@ -186,8 +193,8 @@ Discovery periods used for roll-ups and heatmaps.
 Members: Unknown (-1), Pre-2000 (→1999), Early 21st Century (2000–2009),
 Kepler Era (2010–2019), Modern Era (2020+).
 
-### 3.9 `dim_date` — 369 rows
-Calendar dimension over NASA release dates (368 distinct dates + Unknown).
+### 3.9 `dim_date` — 433 rows
+Calendar dimension over NASA release dates (<DISTINCT_DATES> distinct dates + Unknown).
 
 | Column | Type | Key | Description |
 | :--- | :--- | :--- | :--- |
@@ -200,26 +207,27 @@ Calendar dimension over NASA release dates (368 distinct dates + Unknown).
 | `day` | INTEGER | | Day of month |
 | `weekday_name` | VARCHAR | | Full English weekday name |
 
-Date range: **2014-05-14 → 2026-11-19**.
+Date range: **2014-05-14 → 2026-12-10**.
 
 ## 4. Unknown-member coverage
 Foreign keys are never NULL. The table below shows how many fact rows fall back to the
-`-1` Unknown member (as of this snapshot):
+`-1` Unknown member (as of the December 2026 NASA TAP snapshot):
 
 | Foreign key | Unknown rows |
 | :--- | ---: |
-| `planet_type_id` | 5 |
+| `planet_type_id` | 7 |
 | `detection_method_id` | 0 |
-| `facility_id` | 153 |
-| `mass_category_id` | 3,021 |
-| `distance_category_id` | 17 |
-| `orbit_category_id` | 0 |
-| `brightness_category_id` | 161 |
+| `facility_id` | 0 |
+| `mass_category_id` | 31 |
+| `distance_category_id` | 28 |
+| `orbit_category_id` | 358 |
+| `brightness_category_id` | 299 |
 | `discovery_era_id` | 0 |
-| `release_date_id` | 153 |
+| `release_date_id` | 0 |
 
-The large mass-category unknown count reflects planets without a NASA `pl_bmasse` value;
-use `nasa_mass_earth IS NOT NULL` when the measure itself is required.
+Using NASA `pscomppars` composite parameters significantly reduces missing mass and radius
+values compared to single-solution tables; filter with a `WHERE` clause (e.g.,
+`WHERE nasa_mass_earth IS NOT NULL`) whenever an exact continuous measurement is required.
 
 ## Referential integrity
 `src/build_warehouse.py` asserts that every non-Unknown foreign key exists in its dimension.
@@ -274,32 +282,34 @@ Pre-computed versions of the cube and chart datasets live in `data/marts/`
 ## 7. Physical layout & rebuild
 ```plaintext
 data/
-├── raw/                               # source CSV snapshots
+├── raw/                                  # NASA TAP CSV snapshots + manifest.json
 └── warehouse/
-    ├── exoplanets_olap.duckdb         # DuckDB database
+    ├── exoplanets_olap.duckdb            # DuckDB database
     ├── facts/
-    │   └── fact_exoplanets.parquet    # 5,250 rows
+    │   └── fact_exoplanets.parquet       # 6400+ rows
     └── dimensions/
-        ├── dim_planet_type.parquet    # 5 rows
-        ├── dim_detection_method.parquet # 12 rows
-        ├── dim_facility.parquet       # 66 rows
-        ├── dim_mass_category.parquet  # 6 rows
+        ├── dim_planet_type.parquet       # 5 rows
+        ├── dim_detection_method.parquet  # 12 rows
+        ├── dim_facility.parquet          # 74 rows
+        ├── dim_mass_category.parquet     # 6 rows
         ├── dim_distance_category.parquet # 5 rows
-        ├── dim_orbit_category.parquet # 5 rows
+        ├── dim_orbit_category.parquet    # 5 rows
         ├── dim_brightness_category.parquet # 5 rows
-        ├── dim_discovery_era.parquet  # 5 rows
-        └── dim_date.parquet           # 369 rows
+        ├── dim_discovery_era.parquet     # 5 rows
+        └── dim_date.parquet              # 433 rows
 ```
 
 ```bash
-# 1. Download / refresh raw data
-python src/fetch_data.py
+# 1. Download / refresh live NASA TAP snapshots
+exoplanets-fetch --force
 # 2. Build the star schema (DuckDB + Parquet) and run integrity checks
 python src/build_warehouse.py
 # 3. Regenerate marts and charts
 python src/query_olap_marts.py
 # 4. Generate ERD Schema
 python docs/scripts/generate_schema_diagram.py
+# 5. Validate schema contracts and mart reconciliation
+pytest -v
 ```
 
 ### Legacy objects
