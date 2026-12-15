@@ -1,19 +1,15 @@
 # NASA Exoplanets OLAP — Database Schema
-
 Star-schema data warehouse for confirmed exoplanets, built with **DuckDB** and stored as
 **Apache Parquet**. This document is generated from the actual warehouse files in
 `data/warehouse/` (fact grain: **one row per planet**, **5,250 planets**).
 
-![OLAP star schema ERD](olap_schema_erd.png)
+<a href="olap_schema_erd.svg">
+    <img src="olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
+</a>
 
-> Vector version: [`olap_schema_erd.svg`](olap_schema_erd.svg)
->
 > Regenerate both images with `python docs/scripts/generate_schema_diagram.py`.
 
----
-
 ## 1. Design overview
-
 | Layer | Location | Description |
 | :--- | :--- | :--- |
 | Raw | `data/raw/` | Kaggle planet catalogue + NASA Exoplanet Archive TAP snapshot (CSV) |
@@ -23,7 +19,6 @@ Star-schema data warehouse for confirmed exoplanets, built with **DuckDB** and s
 | Marts | `data/marts/` | Pre-aggregated OLAP results (cubes, heatmaps, timelines) |
 
 The model follows **Kimball dimensional modelling**:
-
 * A single **fact table** (`fact_exoplanets`) holds the planet grain, 9 foreign keys and 10 numeric measures.
 * **Dimensions** are denormalized, low-cardinality lookup tables with integer surrogate keys.
 * Every dimension contains a dedicated **Unknown member with key `-1`**, so the fact table has
@@ -33,7 +28,6 @@ The model follows **Kimball dimensional modelling**:
   physically instead of alphabetically.
 
 ### 1.1 Entity relationships
-
 Each dimension is on the **1 side**; `fact_exoplanets` is on the **many side**.
 
 | Dimension | Primary key | Foreign key in fact | Cardinality |
@@ -51,10 +45,7 @@ Each dimension is on the **1 side**; `fact_exoplanets` is on the **many side**.
 > Note: `dim_date` connects through **`release_date_id`** (NASA publication/release date),
 > while discovery time is modelled separately by `discovery_year` and `dim_discovery_era`.
 
----
-
 ## 2. Fact table — `fact_exoplanets`
-
 **Grain:** one row per confirmed planet from the Kaggle catalogue, enriched with NASA data.
 **Rows:** 5,250.
 
@@ -90,10 +81,7 @@ Category assignments are computed once during staging (no float joins at query t
 * Distance, orbit and brightness bands use the Kaggle measures.
 * Era bands use `discovery_year`.
 
----
-
 ## 3. Dimensions
-
 ### 3.1 `dim_planet_type` — 5 rows
 Planet composition as classified by the source catalogue.
 
@@ -214,10 +202,7 @@ Calendar dimension over NASA release dates (368 distinct dates + Unknown).
 
 Date range: **2014-05-14 → 2026-11-19**.
 
----
-
 ## 4. Unknown-member coverage
-
 Foreign keys are never NULL. The table below shows how many fact rows fall back to the
 `-1` Unknown member (as of this snapshot):
 
@@ -236,10 +221,7 @@ Foreign keys are never NULL. The table below shows how many fact rows fall back 
 The large mass-category unknown count reflects planets without a NASA `pl_bmasse` value;
 use `nasa_mass_earth IS NOT NULL` when the measure itself is required.
 
----
-
-## 5. Referential integrity
-
+## Referential integrity
 `src/build_warehouse.py` asserts that every non-Unknown foreign key exists in its dimension.
 The build fails if any orphan row is found:
 
@@ -253,10 +235,7 @@ WHERE d.planet_type_id IS NULL;
 
 The same check runs for all 9 relationships.
 
----
-
 ## 6. OLAP usage examples
-
 ```sql
 -- Roll-up: planets per discovery era and detection method
 SELECT de.discovery_era, dm.detection_method, COUNT(*) AS planets
@@ -291,10 +270,8 @@ GROUP BY CUBE (de.discovery_era, dm.detection_method, dp.planet_type);
 Pre-computed versions of the cube and chart datasets live in `data/marts/`
 (see `src/query_olap_marts.py`).
 
----
 
 ## 7. Physical layout & rebuild
-
 ```plaintext
 data/
 ├── raw/                               # source CSV snapshots
@@ -317,19 +294,13 @@ data/
 ```bash
 # 1. Download / refresh raw data
 python src/fetch_data.py
-
 # 2. Build the star schema (DuckDB + Parquet) and run integrity checks
 python src/build_warehouse.py
-
 # 3. Regenerate marts and charts
 python src/query_olap_marts.py
-
-# 4. Regenerate this ERD
-python docs/scripts/generate_schema_diagram.py
 ```
 
 ### Legacy objects
-
 The DuckDB file may still contain `exoplanets` and `dim_stellar_type` from an earlier
 iteration of the pipeline. They are **not** part of the current star schema, are not written
 to `data/warehouse/dimensions/`, and are intentionally excluded from the ERD. Only the

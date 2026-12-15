@@ -161,7 +161,7 @@ def build_dot(generated_at: str, fact_rows: int) -> str:
         labelloc="t",
         labeljust="c",
         label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="0">
-            <TR><TD ALIGN="CENTER"><FONT POINT-SIZE="18"><B>NASA Exoplanets OLAP &#8212; Star Schema</B></FONT></TD></TR>
+            <TR><TD ALIGN="CENTER"><FONT POINT-SIZE="18"><B>NASA Exoplanets OLAP Star Schema ERD</B></FONT></TD></TR>
         </TABLE>>
     ];
     node [shape="plain", fontname="DejaVu Sans"];
@@ -187,11 +187,11 @@ def main() -> None:
     fact_rows = table_rows(con, FACT_FILE)
     dot_source = build_dot(date.today().isoformat(), fact_rows)
 
-    png_path = DOCS_DIR / "olap_schema_erd.png"
-    #svg_path = DOCS_DIR / "olap_schema_erd.svg"
-    render(dot_source, png_path, "png", dpi=150)
-    #render(dot_source, svg_path, "svg")
-    print(f"[OK] Star schema ERD written to {png_path} ({fact_rows:,} fact rows).")
+    #png_path = DOCS_DIR / "olap_schema_erd.png"
+    svg_path = DOCS_DIR / "olap_schema_erd.svg"
+    #render(dot_source, png_path, "png", dpi=150)
+    render(dot_source, svg_path, "svg")
+    print(f"[OK] Star schema ERD written to {svg_path} ({fact_rows:,} fact rows).")
 
 
 if __name__ == "__main__":
