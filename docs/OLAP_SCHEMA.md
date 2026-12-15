@@ -298,6 +298,8 @@ python src/fetch_data.py
 python src/build_warehouse.py
 # 3. Regenerate marts and charts
 python src/query_olap_marts.py
+# 4. Generate ERD Schema
+python docs/scripts/generate_schema_diagram.py
 ```
 
 ### Legacy objects

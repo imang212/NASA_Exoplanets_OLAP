@@ -76,12 +76,14 @@ exoplanets-analyze
 │   │   └── dimensions/          # dim_*.parquet (9 tables)
 │   └── marts/                   # Pre-aggregated analytical Parquet marts
 ├── docs/
-│   ├── olap_schema_erd.png      # Generated star schema ERD
+│   ├── scripts/
+│   │   └── generate_schema_diagram.py # Introspects DuckDB warehouse to generate ERD & schema docs
+│   ├── OLAP_SCHEMA.md           # Full star schema data dictionary
+│   ├── olap_schema_erd.svg      # Generated star schema ERD
 │   └── ODM25_PoklopPatrik_CZ.pdf
 ├── graphs/                      # Exported analytical PNG charts
 ├── pyproject.toml               # Dependencies, package metadata & CLI entry points
-├── README.md
-└── README_CZ.md
+└── README.md
 ```
 
 ## Architecture & Data Flow
