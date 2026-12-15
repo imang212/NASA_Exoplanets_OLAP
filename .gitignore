@@ -2,8 +2,17 @@ data/raw/
 *.csv
 adityamishraml/
 *.complete
+
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 .pytest_cache/
+
+data/warehouse/
+data/marts/
+*.parquet
+
+*.egg-info/
+build/
+dist/
