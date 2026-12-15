@@ -4,10 +4,6 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 # 🪐 NASA Exoplanets OLAP Data Warehouse
-<p align="center">
-  <img src="graphs/exoplanet_era_detection_heatmap.png" width="820" alt="Exoplanet Discovery Era vs Detection Method Heatmap">
-</p>
-
 An end-to-end **OLAP Data Warehouse & Lakehouse pipeline** built with **DuckDB**, **Apache Parquet**, and **Python** to analyze confirmed exoplanets from the NASA Exoplanet Archive. Raw astronomical catalogs are ingested idempotently via the NASA TAP API and Kaggle, transformed into a normalized **Kimball Star Schema** (`fact_exoplanets` + 9 deduplicated dimensions), validated for referential integrity, and queried through multi-dimensional SQL (`CUBE`, window functions, and statistical aggregations).
 
 ## Quick Start
@@ -29,62 +25,10 @@ exoplanets-fetch
 exoplanets-build
 # 3. Materialize OLAP marts (including CUBE & rolling timeline) and regenerate charts
 exoplanets-analyze
+# 4. Run star-schema & mart reconciliation tests (requires `pip install -e ".[dev]"`)
+pytest -v
 ```
 *(You can also run the scripts directly with `python src/fetch_data.py`, `python src/build_warehouse.py`, and `python src/query_olap_marts.py`. Pass `--force` to `exoplanets-fetch` to refresh upstream snapshots.)*
-
-## Star Schema Design
-**Grain:** One row per confirmed exoplanet (`5,250` rows in `fact_exoplanets`).
-
-<a href="docs/olap_schema_erd.svg">
-    <img src="docs/olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
-</a>
-
-### Warehouse Tables
-| Table | Type | Rows | Description |
-| :--- | :--- | ---: | :--- |
-| `fact_exoplanets` | Fact | 5,250 | Planet identifiers, 9 non-null surrogate FKs, and continuous measures (distance, magnitude, orbital period, Earth mass/radius, insolation, temperature, system counts) |
-| `dim_planet_type` | Dimension | 5 | Planet classification lookup (Gas Giant, Super Earth, Neptune-like, Terrestrial, Unknown) |
-| `dim_detection_method` | Dimension | 12 | Astronomical discovery technique (Transit, Radial Velocity, Microlensing, Imaging, etc.) |
-| `dim_facility` | Dimension | 66 | Discovery observatory or space mission (Kepler, TESS, La Silla Observatory, etc.) |
-| `dim_mass_category` | Dimension | 6 | Standardized mass bands in Earth masses ($M_\oplus$) with `min_earth_mass` / `max_earth_mass` thresholds |
-| `dim_distance_category` | Dimension | 5 | Proximity tiers in light years (`<10` to `≥1000 ly`) |
-| `dim_orbit_category` | Dimension | 5 | Orbital period classes in days (`<10 d` to `≥1000 d`) |
-| `dim_brightness_category` | Dimension | 5 | Host-star apparent magnitude tiers (`<5 mag` to `≥15 mag`) |
-| `dim_discovery_era` | Dimension | 5 | Chronological discovery eras (Pre-2000, Early 21st Century, Kepler Era, Modern Era) |
-| `dim_date` | Dimension | 369 | Release date calendar dimension (`YYYYMMDD` surrogate key with year, quarter, month, weekday) |
-
-## Analytical Insights & Visuals
-| Analysis | Visualization |
-| :--- | :--- |
-| **Discovery Timeline & 3-Year Trend** — Exponential growth driven by Kepler (2014/2016) and TESS | ![Discovery Timeline](graphs/exoplanet_discovery_timeline.png) |
-| **Detection Methods Over Time** — Shift from Radial Velocity dominance to Transit surveys | ![Detection Methods by Year](graphs/bar_plot_detection_method_by_year.png) |
-| **Planet Types by Year** — Surge in Super-Earth and Neptune-like detections during the Kepler Era | ![Planet Types by Year](graphs/bar_plot_planet_type_by_year.png) |
-| **Distance vs. Stellar Brightness** — Apparent magnitude increases with distance (positive Pearson correlation) | ![Distance vs Brightness](graphs/bar_plot_planet_distance_brightness.png) |
-| **Planet Type vs. Distance** — Distribution of discovered classes across proximity tiers | ![Planet Type vs Distance](graphs/bar_plot_planet_type_distance.png) |
-| **Planet Type vs. Orbital Period** — Short-period observational bias across transit-detected worlds | ![Planet Type vs Orbital Period](graphs/bar_plot_planet_type_orbit_period.png) |
-
-## Project Structure
-```text
-├── src/
-│   ├── fetch_data.py            # Idempotent NASA TAP API + Kaggle ingestion
-│   ├── build_warehouse.py       # Star schema ETL, integrity assertions, Parquet export
-│   └── query_olap_marts.py      # OLAP CUBE, window queries, statistics
-├── data/                        # Gitignored raw inputs & generated Parquet/DuckDB layers
-│   ├── raw/                     # Downloaded CSVs + manifest.json
-│   ├── warehouse/
-│   │   ├── facts/               # fact_exoplanets.parquet
-│   │   └── dimensions/          # dim_*.parquet (9 tables)
-│   └── marts/                   # Pre-aggregated analytical Parquet marts
-├── docs/
-│   ├── scripts/
-│   │   └── generate_schema_diagram.py # Introspects DuckDB warehouse to generate ERD & schema docs
-│   ├── OLAP_SCHEMA.md           # Full star schema data dictionary
-│   ├── olap_schema_erd.svg      # Generated star schema ERD
-│   └── ODM25_PoklopPatrik_CZ.pdf
-├── graphs/                      # Exported analytical PNG charts
-├── pyproject.toml               # Dependencies, package metadata & CLI entry points
-└── README.md
-```
 
 ## Architecture & Data Flow
 ```text
@@ -104,20 +48,45 @@ Kaggle Catalog (cleaned_5250.csv) ──┘          │
 * **Idempotent, Reproducible Ingestion:** Fetches live canonical planetary parameters directly from the NASA Exoplanet Archive TAP endpoint (`WHERE default_flag = 1`) with atomic file writes and SHA-256 lineage tracking in `data/raw/manifest.json`.
 * **True Kimball Star Schema:** Separates continuous astrophysical measures (`fact_exoplanets`) from low-cardinality, deduplicated lookup dimensions with explicit `sort_order` columns for chronological and physical ordering.
 * **Zero `NULL` Foreign Keys:** Missing measurements map to an explicit `Unknown` member (`id = -1`) in every dimension, backed by automated referential-integrity assertions (`0` orphan keys) on every build.
-* **Multi-Dimensional OLAP Queries:** Uses DuckDB SQL `GROUP BY CUBE`, cumulative/rolling window functions, Pearson correlation, and variance-explained ($\eta^2$) metrics across columnar Parquet files.
+* **Multi-Dimensional OLAP Queries:** Uses DuckDB SQL `GROUP BY CUBE`, cumulative/rolling window functions, Pearson correlation, and variance-explained (η²) metrics across columnar Parquet files.
 
-## Tech Stack
-| Layer | Technology |
+## Star Schema Design
+**Grain:** One row per confirmed exoplanet (`5,250` rows in `fact_exoplanets`).
+
+<a href="docs/olap_schema_erd.svg">
+    <img src="docs/olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
+</a>
+
+> For full column definitions, band thresholds, and `-1` (`Unknown`) coverage, see [`docs/OLAP_SCHEMA.md`](docs/OLAP_SCHEMA.md).
+
+### Warehouse Tables
+| Table | Type | Rows | Description |
+| :--- | :--- | ---: | :--- |
+| `fact_exoplanets` | Fact | 5,250 | Planet identifiers, 9 non-null surrogate FKs, and continuous measures (distance, magnitude, orbital period, Earth mass/radius, insolation, temperature, system counts) |
+| `dim_planet_type` | Dimension | 5 | Planet classification lookup (Gas Giant, Super Earth, Neptune-like, Terrestrial, Unknown) |
+| `dim_detection_method` | Dimension | 12 | Astronomical discovery technique (Transit, Radial Velocity, Microlensing, Imaging, etc.) |
+| `dim_facility` | Dimension | 66 | Discovery observatory or space mission (Kepler, TESS, La Silla Observatory, etc.) |
+| `dim_mass_category` | Dimension | 6 | Standardized mass bands in Earth masses (M⊕) with `min_earth_mass` / `max_earth_mass` thresholds |
+| `dim_distance_category` | Dimension | 5 | Proximity tiers in light years (`<10` to `≥1000 ly`) |
+| `dim_orbit_category` | Dimension | 5 | Orbital period classes in days (`<10 d` to `≥1000 d`) |
+| `dim_brightness_category` | Dimension | 5 | Host-star apparent magnitude tiers (`<5 mag` to `≥15 mag`) |
+| `dim_discovery_era` | Dimension | 5 | Chronological discovery eras (Pre-2000, Early 21st Century, Kepler Era, Modern Era) |
+| `dim_date` | Dimension | 369 | Release date calendar dimension (`YYYYMMDD` surrogate key with year, quarter, month, weekday) |
+
+## Analytical Insights & Visuals
+**Discovery Era vs. Detection Method** — Transit surveys surged during the Kepler Era, overtaking earlier Radial Velocity dominance.
+<p align="center">
+  <img src="graphs/exoplanet_era_detection_heatmap.png" width="820" alt="Exoplanet Discovery Era vs Detection Method Heatmap">
+</p>
+
+| Analysis | Visualization |
 | :--- | :--- |
-| **OLAP Engine** | [DuckDB](https://duckdb.org/) (in-process vectorized SQL engine) |
-| **Columnar Storage** | [Apache Parquet](https://parquet.apache.org/) & PyArrow |
-| **Ingestion & ETL** | Python 3.10+, `requests` (NASA TAP API), `kagglehub` |
-| **Analytics & Plotting** | Pandas, NumPy, Matplotlib, Seaborn |
-| **Packaging** | `pyproject.toml` (PEP 621) with CLI entry points |
-
-## Data Sources & Acknowledgements
-* **NASA Exoplanet Archive:** [Planetary Systems Table (`ps`, `default_flag = 1`)](https://exoplanetarchive.ipac.caltech.edu/cgi-bin/TblView/nph-tblView?app=ExoTbls&config=PS&constraint=default_flag%20%3E0) via Caltech IPAC TAP Service
-* **Kaggle Catalog:** [Aditya Mishra — NASA Exoplanets Dataset](https://www.kaggle.com/datasets/adityamishraml/nasaexoplanets)
+| **Discovery Timeline & 3-Year Trend** — Exponential growth driven by Kepler (2014/2016) and TESS | ![Discovery Timeline](graphs/exoplanet_discovery_timeline.png) |
+| **Detection Methods Over Time** — Shift from Radial Velocity dominance to Transit surveys | ![Detection Methods by Year](graphs/bar_plot_detection_method_by_year.png) |
+| **Planet Types by Year** — Surge in Super-Earth and Neptune-like detections during the Kepler Era | ![Planet Types by Year](graphs/bar_plot_planet_type_by_year.png) |
+| **Distance vs. Stellar Brightness** — Apparent magnitude increases with distance (positive Pearson correlation) | ![Distance vs Brightness](graphs/bar_plot_planet_distance_brightness.png) |
+| **Planet Type vs. Distance** — Distribution of discovered classes across proximity tiers | ![Planet Type vs Distance](graphs/bar_plot_planet_type_distance.png) |
+| **Planet Type vs. Orbital Period** — Short-period observational bias across transit-detected worlds | ![Planet Type vs Orbital Period](graphs/bar_plot_planet_type_orbit_period.png) |
 
 ## Example OLAP Queries
 ### Multi-Dimensional `CUBE` Aggregation
@@ -161,3 +130,41 @@ SELECT
 FROM yearly
 ORDER BY discovery_year;
 ```
+
+## Project Structure
+```text
+├── src/
+│   ├── fetch_data.py            # Idempotent NASA TAP API + Kaggle ingestion
+│   ├── build_warehouse.py       # Star schema ETL, integrity assertions, Parquet export
+│   └── query_olap_marts.py      # OLAP CUBE, window queries, statistics
+├── tests/
+│   └── test_star_schema.py      # Automated star-schema & mart integrity tests
+├── data/                        # Gitignored raw inputs & generated Parquet/DuckDB layers
+│   ├── raw/                     # Downloaded CSVs + manifest.json
+│   ├── warehouse/
+│   │   ├── facts/               # fact_exoplanets.parquet
+│   │   └── dimensions/          # dim_*.parquet (9 tables)
+│   └── marts/                   # Pre-aggregated analytical Parquet marts
+├── docs/
+│   ├── scripts/
+│   │   └── generate_schema_diagram.py # Introspects DuckDB warehouse to generate ERD & schema docs
+│   ├── OLAP_SCHEMA.md           # Full star schema data dictionary
+│   ├── olap_schema_erd.svg      # Generated star schema ERD
+│   └── ODM25_PoklopPatrik_CZ.pdf
+├── graphs/                      # Exported analytical PNG charts
+├── pyproject.toml               # Dependencies, package metadata & CLI entry points
+└── README.md
+```
+
+## Tech Stack
+| Layer | Technology |
+| :--- | :--- |
+| **OLAP Engine** | [DuckDB](https://duckdb.org/) (in-process vectorized SQL engine) |
+| **Columnar Storage** | [Apache Parquet](https://parquet.apache.org/) & PyArrow |
+| **Ingestion & ETL** | Python 3.10+, `requests` (NASA TAP API), `kagglehub` |
+| **Analytics & Plotting** | Pandas, NumPy, Matplotlib, Seaborn |
+| **Packaging** | `pyproject.toml` (PEP 621) with CLI entry points |
+
+## Data Sources & Acknowledgements
+* **NASA Exoplanet Archive:** [Planetary Systems Table (`ps`, `default_flag = 1`)](https://exoplanetarchive.ipac.caltech.edu/cgi-bin/TblView/nph-tblView?app=ExoTbls&config=PS&constraint=default_flag%20%3E0) via Caltech IPAC TAP Service
+* **Kaggle Catalog:** [Aditya Mishra — NASA Exoplanets Dataset](https://www.kaggle.com/datasets/adityamishraml/nasaexoplanets)
