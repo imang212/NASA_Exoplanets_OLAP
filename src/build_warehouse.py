@@ -5,18 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 import duckdb
 
-RAW_KAGGLE = Path("data/raw/cleaned_5250.csv")
-RAW_NASA = Path("data/raw/nasa_ps_default.csv")
+RAW_COMP = Path("data/raw/nasa_pscomppars.csv")
+RAW_DATES = Path("data/raw/nasa_ps_dates.csv")
 WAREHOUSE_DIR = Path("data/warehouse")
 FACTS_DIR = WAREHOUSE_DIR / "facts"
 DIMS_DIR = WAREHOUSE_DIR / "dimensions"
 DUCKDB_PATH = WAREHOUSE_DIR / "exoplanets_olap.duckdb"
 
 def ensure_raw_files() -> None:
-    missing = [p for p in (RAW_KAGGLE, RAW_NASA) if not p.exists()]
+    missing = [p for p in (RAW_COMP, RAW_DATES) if not p.exists()]
     if missing:
         missing_str = ", ".join(str(p) for p in missing)
-        raise FileNotFoundError(f"Missing raw input file(s): {missing_str}. " "Run `python src/fetch_data.py` first.")
+        raise FileNotFoundError(f"Missing raw input file(s): {missing_str}. " "Run `exoplanets-fetch` (or `python src/fetch_data.py`) first.")
 
 def build_warehouse() -> None:
     ensure_raw_files()
@@ -28,90 +28,100 @@ def build_warehouse() -> None:
     # QUALIFY prevents any accidental fan-out if NASA has duplicate rows per planet
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE stg_exoplanets AS
-        WITH nasa_dedup AS (
+        WITH ps_dates AS (
             SELECT
                 pl_name,
-                hostname,
-                disc_facility,
                 pl_pubdate,
-                TRY_CAST(releasedate AS DATE) AS release_date,
-                CAST(pl_bmasse AS DOUBLE) AS nasa_mass_earth,
-                CAST(pl_rade AS DOUBLE) AS nasa_radius_earth,
-                CAST(pl_orbper AS DOUBLE) AS nasa_orbital_period,
-                CAST(pl_orbsmax AS DOUBLE) AS nasa_semi_major_axis,
-                CAST(pl_insol AS DOUBLE) AS nasa_insolation,
-                CAST(pl_eqt AS DOUBLE) AS nasa_eq_temp,
-                st_spectype,
-                CAST(sy_snum AS INTEGER) AS star_count,
-                CAST(sy_pnum AS INTEGER) AS planet_count
-            FROM read_csv_auto('{RAW_NASA.as_posix()}')
+                TRY_CAST(releasedate AS DATE) AS release_date
+            FROM read_csv_auto('{RAW_DATES.as_posix()}')
             QUALIFY ROW_NUMBER() OVER (
                 PARTITION BY LOWER(TRIM(pl_name))
                 ORDER BY TRY_CAST(releasedate AS DATE) DESC NULLS LAST
             ) = 1
+        ),
+        base AS (
+            SELECT
+                ROW_NUMBER() OVER (ORDER BY LOWER(TRIM(c.pl_name))) AS planet_id,
+                TRIM(c.pl_name) AS planet_name,
+                TRIM(c.hostname) AS hostname,
+                COALESCE(TRIM(c.discoverymethod), 'Unknown') AS detection_method,
+                COALESCE(TRIM(c.disc_facility), 'Unknown') AS discovery_facility,
+                TRY_CAST(c.disc_year AS INTEGER) AS discovery_year,
+                d.pl_pubdate,
+                d.release_date,
+                -- Convert NASA distance from parsecs (pc) to light years (ly)
+                TRY_CAST(c.sy_dist AS DOUBLE) * 3.26156 AS distance_ly,
+                COALESCE(TRY_CAST(c.sy_vmag AS DOUBLE), TRY_CAST(c.sy_gaiamag AS DOUBLE)) AS stellar_magnitude,
+                TRY_CAST(c.pl_orbper AS DOUBLE) AS orbital_period_days,
+                TRY_CAST(c.pl_bmasse AS DOUBLE) AS nasa_mass_earth,
+                TRY_CAST(c.pl_rade AS DOUBLE) AS nasa_radius_earth,
+                TRY_CAST(c.pl_orbsmax AS DOUBLE) AS nasa_semi_major_axis,
+                TRY_CAST(c.pl_insol AS DOUBLE) AS nasa_insolation,
+                TRY_CAST(c.pl_eqt AS DOUBLE) AS nasa_eq_temp,
+                c.st_spectype,
+                TRY_CAST(c.sy_snum AS INTEGER) AS star_count,
+                TRY_CAST(c.sy_pnum AS INTEGER) AS planet_count
+            FROM read_csv_auto('{RAW_COMP.as_posix()}') c
+            LEFT JOIN ps_dates d
+                ON LOWER(TRIM(c.pl_name)) = LOWER(TRIM(d.pl_name))
         )
         SELECT
-            ROW_NUMBER() OVER (ORDER BY LOWER(TRIM(e.name))) AS planet_id,
-            TRIM(e.name) AS planet_name,
-            n.hostname,
-            COALESCE(TRIM(e.planet_type), 'Unknown') AS planet_type,
-            COALESCE(TRIM(e.detection_method), 'Unknown') AS detection_method,
-            COALESCE(TRIM(n.disc_facility), 'Unknown') AS discovery_facility,
-            TRY_CAST(e.discovery_year AS INTEGER) AS discovery_year,
-            n.pl_pubdate,
-            n.release_date,
-            TRY_CAST(e.distance AS DOUBLE) AS distance_ly,
-            TRY_CAST(e.stellar_magnitude AS DOUBLE) AS stellar_magnitude,
-            TRY_CAST(e.orbital_period AS DOUBLE) AS orbital_period_days,
-            TRY_CAST(e.mass_multiplier AS DOUBLE) AS mass_multiplier,
-            n.nasa_mass_earth,
-            n.nasa_radius_earth,
-            n.nasa_semi_major_axis,
-            n.nasa_insolation,
-            n.nasa_eq_temp,
-            n.st_spectype,
-            n.star_count,
-            n.planet_count,
-            -- Pre-classify into canonical category codes (no float joins later)
+            *,
+            -- Derive canonical NASA-style planet types from radius (R⊕) with mass (M⊕) fallback
             CASE
-                WHEN n.nasa_mass_earth IS NULL THEN 'UNKNOWN'
-                WHEN n.nasa_mass_earth < 2 THEN 'SUB_EARTH_EARTH'
-                WHEN n.nasa_mass_earth < 10 THEN 'SUPER_EARTH'
-                WHEN n.nasa_mass_earth < 50 THEN 'NEPTUNE_LIKE'
-                WHEN n.nasa_mass_earth < 300 THEN 'SATURN_JUPITER'
+                WHEN nasa_radius_earth IS NOT NULL THEN
+                    CASE
+                        WHEN nasa_radius_earth < 1.25 THEN 'Terrestrial'
+                        WHEN nasa_radius_earth < 2.0  THEN 'Super Earth'
+                        WHEN nasa_radius_earth < 6.0  THEN 'Neptune-like'
+                        ELSE 'Gas Giant'
+                    END
+                WHEN nasa_mass_earth IS NOT NULL THEN
+                    CASE
+                        WHEN nasa_mass_earth < 2.0  THEN 'Terrestrial'
+                        WHEN nasa_mass_earth < 10.0 THEN 'Super Earth'
+                        WHEN nasa_mass_earth < 50.0 THEN 'Neptune-like'
+                        ELSE 'Gas Giant'
+                    END
+                ELSE 'Unknown'
+            END AS planet_type,
+            CASE
+                WHEN nasa_mass_earth IS NULL THEN 'UNKNOWN'
+                WHEN nasa_mass_earth < 2 THEN 'SUB_EARTH_EARTH'
+                WHEN nasa_mass_earth < 10 THEN 'SUPER_EARTH'
+                WHEN nasa_mass_earth < 50 THEN 'NEPTUNE_LIKE'
+                WHEN nasa_mass_earth < 300 THEN 'SATURN_JUPITER'
                 ELSE 'SUPER_JUPITER'
             END AS mass_code,
             CASE
-                WHEN TRY_CAST(e.distance AS DOUBLE) IS NULL THEN 'UNKNOWN'
-                WHEN TRY_CAST(e.distance AS DOUBLE) < 10 THEN 'VERY_CLOSE'
-                WHEN TRY_CAST(e.distance AS DOUBLE) < 100 THEN 'CLOSE'
-                WHEN TRY_CAST(e.distance AS DOUBLE) < 1000 THEN 'MEDIUM'
+                WHEN distance_ly IS NULL THEN 'UNKNOWN'
+                WHEN distance_ly < 10 THEN 'VERY_CLOSE'
+                WHEN distance_ly < 100 THEN 'CLOSE'
+                WHEN distance_ly < 1000 THEN 'MEDIUM'
                 ELSE 'FAR'
             END AS distance_code,
             CASE
-                WHEN TRY_CAST(e.orbital_period AS DOUBLE) IS NULL THEN 'UNKNOWN'
-                WHEN TRY_CAST(e.orbital_period AS DOUBLE) < 10 THEN 'VERY_SHORT'
-                WHEN TRY_CAST(e.orbital_period AS DOUBLE) < 100 THEN 'SHORT'
-                WHEN TRY_CAST(e.orbital_period AS DOUBLE) < 1000 THEN 'MODERATE'
+                WHEN orbital_period_days IS NULL THEN 'UNKNOWN'
+                WHEN orbital_period_days < 10 THEN 'VERY_SHORT'
+                WHEN orbital_period_days < 100 THEN 'SHORT'
+                WHEN orbital_period_days < 1000 THEN 'MODERATE'
                 ELSE 'LONG'
             END AS orbit_code,
             CASE
-                WHEN TRY_CAST(e.stellar_magnitude AS DOUBLE) IS NULL THEN 'UNKNOWN'
-                WHEN TRY_CAST(e.stellar_magnitude AS DOUBLE) < 5 THEN 'VERY_BRIGHT'
-                WHEN TRY_CAST(e.stellar_magnitude AS DOUBLE) < 10 THEN 'BRIGHT'
-                WHEN TRY_CAST(e.stellar_magnitude AS DOUBLE) < 15 THEN 'DIM'
+                WHEN stellar_magnitude IS NULL THEN 'UNKNOWN'
+                WHEN stellar_magnitude < 5 THEN 'VERY_BRIGHT'
+                WHEN stellar_magnitude < 10 THEN 'BRIGHT'
+                WHEN stellar_magnitude < 15 THEN 'DIM'
                 ELSE 'VERY_DIM'
             END AS brightness_code,
             CASE
-                WHEN TRY_CAST(e.discovery_year AS INTEGER) IS NULL THEN 'UNKNOWN'
-                WHEN TRY_CAST(e.discovery_year AS INTEGER) < 2000 THEN 'PRE_2000'
-                WHEN TRY_CAST(e.discovery_year AS INTEGER) < 2010 THEN 'EARLY_2000S'
-                WHEN TRY_CAST(e.discovery_year AS INTEGER) < 2020 THEN 'KEPLER_ERA'
+                WHEN discovery_year IS NULL THEN 'UNKNOWN'
+                WHEN discovery_year < 2000 THEN 'PRE_2000'
+                WHEN discovery_year < 2010 THEN 'EARLY_2000S'
+                WHEN discovery_year < 2020 THEN 'KEPLER_ERA'
                 ELSE 'MODERN_ERA'
             END AS era_code
-        FROM read_csv_auto('{RAW_KAGGLE.as_posix()}') e
-        LEFT JOIN nasa_dedup n
-            ON LOWER(TRIM(e.name)) = LOWER(TRIM(n.pl_name));
+        FROM base;
     """)
 
     con.table("stg_exoplanets").show()

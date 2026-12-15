@@ -19,7 +19,7 @@
 <text xml:space="preserve" text-anchor="start" x="392.75" y="-750.08" font-family="DejaVu Sans" font-weight="bold" font-size="14.00" fill="#ffffff">fact_exoplanets</text>
 <polygon fill="#ffedcc" stroke="none" points="387.75,-718.88 387.75,-740.12 625.75,-740.12 625.75,-718.88 387.75,-718.88"/>
 <polygon fill="none" stroke="#b7791f" points="387.75,-718.88 387.75,-740.12 625.75,-740.12 625.75,-718.88 387.75,-718.88"/>
-<text xml:space="preserve" text-anchor="start" x="392.75" y="-726.58" font-family="DejaVu Sans" font-size="9.00" fill="#333333">Fact table · grain: one row per planet · 5,250 rows</text>
+<text xml:space="preserve" text-anchor="start" x="392.75" y="-726.58" font-family="DejaVu Sans" font-size="9.00" fill="#333333">Fact table · grain: one row per planet · 6,477 rows</text>
 <polygon fill="#f4f4f4" stroke="none" points="387.75,-696.12 387.75,-718.88 426,-718.88 426,-696.12 387.75,-696.12"/>
 <polygon fill="none" stroke="#b7791f" points="387.75,-696.12 387.75,-718.88 426,-718.88 426,-696.12 387.75,-696.12"/>
 <text xml:space="preserve" text-anchor="start" x="400.88" y="-705.77" font-family="DejaVu Sans" font-weight="bold" font-size="8.00" fill="#b45309">PK</text>
@@ -343,7 +343,7 @@
 <text xml:space="preserve" text-anchor="start" x="844.25" y="-231.45" font-family="DejaVu Sans" font-weight="bold" font-size="14.00" fill="#ffffff">dim_date</text>
 <polygon fill="#e9ddf3" stroke="none" points="839.25,-200.25 839.25,-221.5 1004.5,-221.5 1004.5,-200.25 839.25,-200.25"/>
 <polygon fill="none" stroke="#8b5cf6" points="839.25,-200.25 839.25,-221.5 1004.5,-221.5 1004.5,-200.25 839.25,-200.25"/>
-<text xml:space="preserve" text-anchor="start" x="844.25" y="-207.95" font-family="DejaVu Sans" font-size="9.00" fill="#333333">Release date calendar · 369 rows</text>
+<text xml:space="preserve" text-anchor="start" x="844.25" y="-207.95" font-family="DejaVu Sans" font-size="9.00" fill="#333333">Release date calendar · 433 rows</text>
 <polygon fill="#f4f4f4" stroke="none" points="839.25,-177.5 839.25,-200.25 865.25,-200.25 865.25,-177.5 839.25,-177.5"/>
 <polygon fill="none" stroke="#8b5cf6" points="839.25,-177.5 839.25,-200.25 865.25,-200.25 865.25,-177.5 839.25,-177.5"/>
 <text xml:space="preserve" text-anchor="start" x="846.25" y="-187.15" font-family="DejaVu Sans" font-weight="bold" font-size="8.00" fill="#6d28d9">PK</text>
@@ -472,7 +472,7 @@
 <text xml:space="preserve" text-anchor="start" x="24.12" y="-511.2" font-family="DejaVu Sans" font-weight="bold" font-size="14.00" fill="#ffffff">dim_facility</text>
 <polygon fill="#dbe9f6" stroke="none" points="19.12,-480 19.12,-501.25 193.38,-501.25 193.38,-480 19.12,-480"/>
 <polygon fill="none" stroke="#2e75b6" points="19.12,-480 19.12,-501.25 193.38,-501.25 193.38,-480 19.12,-480"/>
-<text xml:space="preserve" text-anchor="start" x="24.12" y="-487.7" font-family="DejaVu Sans" font-size="9.00" fill="#333333">Discovery facility lookup · 66 rows</text>
+<text xml:space="preserve" text-anchor="start" x="24.12" y="-487.7" font-family="DejaVu Sans" font-size="9.00" fill="#333333">Discovery facility lookup · 74 rows</text>
 <polygon fill="#f4f4f4" stroke="none" points="19.12,-457.25 19.12,-480 45.12,-480 45.12,-457.25 19.12,-457.25"/>
 <polygon fill="none" stroke="#2e75b6" points="19.12,-457.25 19.12,-480 45.12,-480 45.12,-457.25 19.12,-457.25"/>
 <text xml:space="preserve" text-anchor="start" x="26.12" y="-466.9" font-family="DejaVu Sans" font-weight="bold" font-size="8.00" fill="#1d4ed8">PK</text>

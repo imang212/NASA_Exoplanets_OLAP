@@ -166,5 +166,7 @@ ORDER BY discovery_year;
 | **Packaging** | `pyproject.toml` (PEP 621) with CLI entry points |
 
 ## Data Sources & Acknowledgements
-* **NASA Exoplanet Archive:** [Planetary Systems Table (`ps`, `default_flag = 1`)](https://exoplanetarchive.ipac.caltech.edu/cgi-bin/TblView/nph-tblView?app=ExoTbls&config=PS&constraint=default_flag%20%3E0) via Caltech IPAC TAP Service
-* **Kaggle Catalog:** [Aditya Mishra — NASA Exoplanets Dataset](https://www.kaggle.com/datasets/adityamishraml/nasaexoplanets)
+All data is fetched directly from the **NASA Exoplanet Archive** (Caltech IPAC) via its public [TAP API](https://exoplanetarchive.ipac.caltech.edu/docs/TAP/using_tap.html):
+
+* **Planetary Systems Composite Parameters (`pscomppars`):** [Official Table](https://exoplanetarchive.ipac.caltech.edu/cgi-bin/TblView/nph-tblView?app=ExoTbls&config=PSCompPars) — primary canonical catalog (one row per confirmed exoplanet) supplying composite astrophysical and host-star parameters.
+* **Planetary Systems (`ps`, `default_flag = 1`):** [Official Table](https://exoplanetarchive.ipac.caltech.edu/cgi-bin/TblView/nph-tblView?app=ExoTbls&config=PS&constraint=default_flag%20%3E0) — default parameter solution metadata (`pl_pubdate`, `releasedate`) used to populate `dim_date`.

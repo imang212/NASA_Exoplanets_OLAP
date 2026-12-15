@@ -1,4 +1,4 @@
-# Automated star-schema integrity and OLAP mart reconciliation tests
+# Automated star-schema component/integrity tests and OLAP mart reconciliation tests
 from __future__ import annotations
 from pathlib import Path
 import duckdb, pytest
