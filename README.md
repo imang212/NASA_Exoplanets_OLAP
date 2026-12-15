@@ -4,9 +4,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 # 🪐 NASA Exoplanets OLAP Data Warehouse
-<a href="docs/olap_schema_erd.svg">
-    <img src="docs/olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
-</a>
+<p align="center">
+  <img src="graphs/exoplanet_era_detection_heatmap.png" width="820" alt="Exoplanet Discovery Era vs Detection Method Heatmap">
+</p>
 
 An end-to-end **OLAP Data Warehouse & Lakehouse pipeline** built with **DuckDB**, **Apache Parquet**, and **Python** to analyze confirmed exoplanets from the NASA Exoplanet Archive. Raw astronomical catalogs are ingested idempotently via the NASA TAP API and Kaggle, transformed into a normalized **Kimball Star Schema** (`fact_exoplanets` + 9 deduplicated dimensions), validated for referential integrity, and queried through multi-dimensional SQL (`CUBE`, window functions, and statistical aggregations).
 
@@ -35,9 +35,9 @@ exoplanets-analyze
 ## Star Schema Design
 **Grain:** One row per confirmed exoplanet (`5,250` rows in `fact_exoplanets`).
 
-<p align="center">
-  <img src="docs/olap_schema_erd.png" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
-</p>
+<a href="docs/olap_schema_erd.svg">
+    <img src="docs/olap_schema_erd.svg" width="900" alt="NASA Exoplanets OLAP Star Schema ERD">
+</a>
 
 ### Warehouse Tables
 | Table | Type | Rows | Description |
