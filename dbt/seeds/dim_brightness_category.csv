@@ -1,0 +1,6 @@
+brightness_category_id,brightness_code,brightness_category,sort_order,min_mag,max_mag
+-1,UNKNOWN,Unknown,0,,
+1,VERY_BRIGHT,Very Bright (<5 mag),1,,5.0
+2,BRIGHT,Bright (5–10 mag),2,5.0,10.0
+3,DIM,Dim (10–15 mag),3,10.0,15.0
+4,VERY_DIM,Very Dim (≥15 mag),4,15.0,

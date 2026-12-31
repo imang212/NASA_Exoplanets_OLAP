@@ -1,0 +1,6 @@
+orbit_category_id,orbit_code,period_class,sort_order,min_days,max_days
+-1,UNKNOWN,Unknown,0,,
+1,VERY_SHORT,Very Short (<10 d),1,0.0,10.0
+2,SHORT,Short (10–100 d),2,10.0,100.0
+3,MODERATE,Moderate (100–1000 d),3,100.0,1000.0
+4,LONG,Long (≥1000 d),4,1000.0,

@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: fact_exoplanets
+    description: "Star-schema fact table (1 row per confirmed exoplanet), incrementally merged by planet_id."
+    columns:
+      - name: planet_id
+        data_tests: [unique, not_null]
+      - name: planet_name
+        data_tests: [not_null]
+      - name: planet_type_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_planet_type')
+                field: planet_type_id
+      - name: detection_method_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_detection_method')
+                field: detection_method_id
+      - name: facility_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_facility')
+                field: facility_id
+      - name: mass_category_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_mass_category')
+                field: mass_category_id
+      - name: distance_category_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_distance_category')
+                field: distance_category_id
+      - name: orbit_category_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_orbit_category')
+                field: orbit_category_id
+      - name: brightness_category_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_brightness_category')
+                field: brightness_category_id
+      - name: discovery_era_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_discovery_era')
+                field: discovery_era_id
+      - name: release_date_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_id

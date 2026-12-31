@@ -1,0 +1,7 @@
+mass_category_id,mass_code,mass_category,sort_order,min_earth_mass,max_earth_mass
+-1,UNKNOWN,Unknown,0,,
+1,SUB_EARTH_EARTH,Earth / Sub-Earth (<2 M⊕),1,0.0,2.0
+2,SUPER_EARTH,Super-Earth (2–10 M⊕),2,2.0,10.0
+3,NEPTUNE_LIKE,Neptune-like (10–50 M⊕),3,10.0,50.0
+4,SATURN_JUPITER,Gas Giant (50–300 M⊕),4,50.0,300.0
+5,SUPER_JUPITER,Super-Jupiter (≥300 M⊕),5,300.0,

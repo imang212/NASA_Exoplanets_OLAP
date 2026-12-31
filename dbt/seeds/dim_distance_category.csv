@@ -1,0 +1,6 @@
+distance_category_id,distance_code,distance_category,sort_order,min_ly,max_ly
+-1,UNKNOWN,Unknown,0,,
+1,VERY_CLOSE,Very Close (<10 ly),1,0.0,10.0
+2,CLOSE,Close (10–100 ly),2,10.0,100.0
+3,MEDIUM,Medium (100–1000 ly),3,100.0,1000.0
+4,FAR,Far (≥1000 ly),4,1000.0,

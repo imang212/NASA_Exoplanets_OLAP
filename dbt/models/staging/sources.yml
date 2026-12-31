@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: raw_nasa
+    description: "Raw NASA Exoplanet Archive tables loaded into DuckDB by the dlt merge pipeline."
+    schema: raw_nasa
+    tables:
+      - name: pscomppars
+        description: "Composite planetary systems table (1 row per confirmed exoplanet)."
+        columns:
+          - name: pl_name
+            description: "Primary planet name from NASA Exoplanet Archive."
+            data_tests: [not_null]
+      - name: ps_dates
+        description: "Default publication and release dates from the NASA ps table."
+        columns:
+          - name: pl_name
+            description: "Planet name joining to pscomppars.pl_name."
+            data_tests: [not_null]

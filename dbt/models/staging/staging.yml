@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_nasa_pscomppars
+    description: "Cleaned NASA pscomppars staging view with derived band codes and deterministic planet_id."
+    columns:
+      - name: planet_id
+        data_tests: [unique, not_null]
+      - name: planet_key
+        data_tests: [unique, not_null]
+      - name: planet_name
+        data_tests: [not_null]
+      - name: planet_type
+        data_tests: [not_null]
+      - name: mass_code
+        data_tests: [not_null]
+      - name: distance_code
+        data_tests: [not_null]
+      - name: orbit_code
+        data_tests: [not_null]
+      - name: brightness_code
+        data_tests: [not_null]
+      - name: era_code
+        data_tests: [not_null]
+
+  - name: stg_nasa_ps_dates
+    description: "Deduplicated latest publication/release dates per planet."
+    columns:
+      - name: planet_key
+        data_tests: [unique, not_null]
+      - name: planet_name
+        data_tests: [not_null]

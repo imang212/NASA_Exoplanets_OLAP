@@ -4,12 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nasa-exoplanets-olap"
-version = "0.2.0"
-description = "DuckDB and Parquet OLAP data warehouse for NASA Exoplanet Archive analytics."
+version = "0.3.0"
+description = "dlt + dbt + DuckDB OLAP data warehouse for NASA Exoplanet Archive analytics."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
+    "dlt[duckdb]>=1.0.0",
+    "dbt-duckdb>=1.8.0",
     "duckdb>=1.1.0",
     "pyarrow>=17.0.0",
     "pandas>=2.2.0",
@@ -29,16 +31,17 @@ lakehouse = [
 ]
 
 [project.scripts]
-exoplanets-fetch = "fetch_data:main"
-exoplanets-build = "build_warehouse:build_warehouse"
-exoplanets-analyze = "query_olap_marts:main"
+exoplanets-ingest = "pipelines.nasa_ingest:main"
+exoplanets-plot = "plot_charts:main"
 
 [tool.setuptools]
-package-dir = {"" = "src"}
-py-modules = ["fetch_data", "build_warehouse", "query_olap_marts"]
+packages = ["pipelines"]
+py-modules = ["plot_charts"]
+package-dir = { "" = "src", pipelines = "pipelines" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100

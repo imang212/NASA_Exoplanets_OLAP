@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: mart_olap_discovery_cube
+    description: "OLAP CUBE rollup across discovery era, detection method, and planet type."
+    columns:
+      - name: discovery_era
+        data_tests: [not_null]
+      - name: detection_method
+        data_tests: [not_null]
+      - name: planet_type
+        data_tests: [not_null]
+      - name: planet_count
+        data_tests: [not_null]
+
+  - name: mart_discovery_timeline
+    description: "Yearly discovery counts with cumulative total and 3-year rolling average."
+    columns:
+      - name: discovery_year
+        data_tests: [unique, not_null]
+      - name: num_planets
+        data_tests: [not_null]
+      - name: cumulative_planets
+        data_tests: [not_null]
+
+  - name: mart_era_detection_method
+    description: "Exoplanet counts by discovery era and detection method."
+  - name: mart_planet_type_by_year
+    description: "Exoplanet counts by discovery year and planet type."
+  - name: mart_detection_method_by_year
+    description: "Exoplanet counts by discovery year and detection method."
+  - name: mart_distance_type_count
+    description: "Exoplanet counts by distance category and planet type."
+  - name: mart_distance_brightness_count
+    description: "Exoplanet counts by distance category and host star brightness category."
+  - name: mart_type_orbit_period_count
+    description: "Exoplanet counts by planet type and orbital period class."
