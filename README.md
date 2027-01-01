@@ -1,3 +1,4 @@
+[![dbt Docs](https://img.shields.io/badge/dbt%20Docs-Live%20Lineage-FF694B.svg?style=flat-square&logo=dbt&logoColor=white)](https://imang212.github.io/NASA_Exoplanets_OLAP/)
 [![CI](https://github.com/imang212/NASA_Exoplanets_OLAP/actions/workflows/ci.yml/badge.svg)](https://github.com/imang212/NASA_Exoplanets_OLAP/actions/workflows/ci.yml)
 [![Python: 3.10+](https://img.shields.io/badge/Python-3.10+-blue.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![dlt](https://img.shields.io/badge/Ingest-dlt-59C1BD.svg?style=flat-square)](https://dlthub.com/)
