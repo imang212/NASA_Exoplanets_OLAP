@@ -1,0 +1,49 @@
+name: Deploy dbt Docs to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    env:
+      DUCKDB_PATH: data/warehouse/pages_docs.duckdb
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Ingest data and build dbt warehouse
+        run: |
+          exoplanets-ingest --source csv \
+            --comp-path tests/fixtures/nasa_pscomppars_sample.csv \
+            --dates-path tests/fixtures/nasa_ps_dates_sample.csv
+          dbt build --project-dir dbt --profiles-dir dbt
+      - name: Generate static dbt docs site
+        run: |
+          dbt docs generate --static --project-dir dbt --profiles-dir dbt
+          mkdir -p _site
+          cp dbt/target/static_index.html _site/index.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
