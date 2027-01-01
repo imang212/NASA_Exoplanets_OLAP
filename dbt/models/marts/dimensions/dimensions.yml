@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: dim_planet_type
+    description: "Planet type dimension with Unknown (-1) sentinel member."
+    columns:
+      - name: planet_type_id
+        data_tests: [unique, not_null]
+      - name: planet_type
+        data_tests: [unique, not_null]
+
+  - name: dim_detection_method
+    description: "Detection method dimension with Unknown (-1) sentinel member."
+    columns:
+      - name: detection_method_id
+        data_tests: [unique, not_null]
+      - name: detection_method
+        data_tests: [unique, not_null]
+
+  - name: dim_facility
+    description: "Discovery facility dimension with Unknown (-1) sentinel member."
+    columns:
+      - name: facility_id
+        data_tests: [unique, not_null]
+      - name: discovery_facility
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: "Release date calendar dimension (YYYYMMDD surrogate key) with Unknown (-1) member."
+    columns:
+      - name: date_id
+        data_tests: [unique, not_null]

@@ -1,0 +1,92 @@
+version: 2
+
+seeds:
+  - name: dim_mass_category
+    description: "Static banded lookup dimension for exoplanet mass categories (Earth masses)."
+    config:
+      column_types:
+        mass_category_id: integer
+        mass_code: varchar
+        mass_category: varchar
+        sort_order: integer
+        min_earth_mass: double
+        max_earth_mass: double
+    columns:
+      - name: mass_category_id
+        data_tests: [unique, not_null]
+      - name: mass_code
+        data_tests: [unique, not_null]
+      - name: sort_order
+        data_tests: [unique, not_null]
+
+  - name: dim_distance_category
+    description: "Static banded lookup dimension for system distance categories (light years)."
+    config:
+      column_types:
+        distance_category_id: integer
+        distance_code: varchar
+        distance_category: varchar
+        sort_order: integer
+        min_ly: double
+        max_ly: double
+    columns:
+      - name: distance_category_id
+        data_tests: [unique, not_null]
+      - name: distance_code
+        data_tests: [unique, not_null]
+      - name: sort_order
+        data_tests: [unique, not_null]
+
+  - name: dim_orbit_category
+    description: "Static banded lookup dimension for orbital period classes (days)."
+    config:
+      column_types:
+        orbit_category_id: integer
+        orbit_code: varchar
+        period_class: varchar
+        sort_order: integer
+        min_days: double
+        max_days: double
+    columns:
+      - name: orbit_category_id
+        data_tests: [unique, not_null]
+      - name: orbit_code
+        data_tests: [unique, not_null]
+      - name: sort_order
+        data_tests: [unique, not_null]
+
+  - name: dim_brightness_category
+    description: "Static banded lookup dimension for host star apparent magnitude bands."
+    config:
+      column_types:
+        brightness_category_id: integer
+        brightness_code: varchar
+        brightness_category: varchar
+        sort_order: integer
+        min_mag: double
+        max_mag: double
+    columns:
+      - name: brightness_category_id
+        data_tests: [unique, not_null]
+      - name: brightness_code
+        data_tests: [unique, not_null]
+      - name: sort_order
+        data_tests: [unique, not_null]
+
+  - name: dim_discovery_era
+    description: "Static chronological lookup dimension for exoplanet discovery eras."
+    config:
+      column_types:
+        discovery_era_id: integer
+        era_code: varchar
+        discovery_era: varchar
+        sort_order: integer
+        start_year: integer
+        end_year: integer
+    columns:
+      - name: discovery_era_id
+        data_tests: [unique, not_null]
+      - name: era_code
+        data_tests: [unique, not_null]
+      - name: sort_order
+        data_tests: [unique, not_null]

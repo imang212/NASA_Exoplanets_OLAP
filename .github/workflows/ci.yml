@@ -1,0 +1,54 @@
+name: CI
+on:
+  push:
+    branches: ["main", "feat/**"]
+  pull_request:
+    branches: ["main"]
+env:
+  DUCKDB_PATH: data/warehouse/exoplanets_olap.duckdb
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Lint with ruff
+        run: ruff check pipelines src tests
+      - name: Run dlt ingest (fixture mode)
+        run: |
+          python pipelines/nasa_ingest.py \
+            --source csv \
+            --comp-path tests/fixtures/nasa_pscomppars_sample.csv \
+            --dates-path tests/fixtures/nasa_ps_dates_sample.csv
+      - name: Run dbt build (initial load)
+        run: dbt build --project-dir dbt --profiles-dir dbt
+      - name: Verify incremental idempotency (second dlt + dbt build)
+        run: |
+          python pipelines/nasa_ingest.py \
+            --source csv \
+            --comp-path tests/fixtures/nasa_pscomppars_sample.csv \
+            --dates-path tests/fixtures/nasa_ps_dates_sample.csv
+          dbt build --project-dir dbt --profiles-dir dbt
+      - name: Run pytest
+        run: pytest -v
+      - name: Generate charts from DuckDB marts
+        run: python src/plot_charts.py --db-path "${DUCKDB_PATH}" --export-parquet
+      - name: Generate dbt docs
+        run: dbt docs generate --project-dir dbt --profiles-dir dbt
+      - name: Upload dbt docs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-docs
+          path: |
+            dbt/target/index.html
+            dbt/target/manifest.json
+            dbt/target/catalog.json

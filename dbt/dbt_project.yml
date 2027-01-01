@@ -1,0 +1,36 @@
+name: "nasa_exoplanets_olap"
+version: "0.3.0"
+config-version: 2
+
+profile: "nasa_exoplanets_olap"
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  nasa_exoplanets_olap:
+    staging:
+      +materialized: view
+      +schema: staging
+    marts:
+      dimensions:
+        +materialized: table
+        +schema: marts
+      facts:
+        +materialized: incremental
+        +incremental_strategy: merge
+        +schema: marts
+      analytics:
+        +materialized: table
+        +schema: analytics
+
+seeds:
+  nasa_exoplanets_olap:
+    +schema: seeds
+    +quote_columns: false

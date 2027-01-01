@@ -1,0 +1,8 @@
+nasa_exoplanets_olap:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'data/warehouse/exoplanets_olap.duckdb') }}"
+      schema: main
+      threads: 4

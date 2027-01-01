@@ -1,0 +1,6 @@
+discovery_era_id,era_code,discovery_era,sort_order,start_year,end_year
+-1,UNKNOWN,Unknown,0,,
+1,PRE_2000,Pre-2000,1,,1999
+2,EARLY_2000S,Early 21st Century,2,2000,2009
+3,KEPLER_ERA,Kepler Era,3,2010,2019
+4,MODERN_ERA,Modern Era (2020+),4,2020,
